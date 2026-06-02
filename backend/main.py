@@ -3,6 +3,7 @@ import env_config  # noqa: F401 — load .env before other backend imports
 import asyncio
 import json
 import logging
+import os
 import traceback
 from uuid import UUID
 
@@ -14,7 +15,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import AsyncSessionLocal, Base, engine, get_db
 from chroma_store import get_chroma_store
-from embedder import preload_embedder
 from ingest import ingest_repo
 from models import Chunk, Repo
 from query import stream_answer
@@ -102,9 +102,14 @@ async def _run_ingest_job(repo_id: UUID, repo_url: str) -> None:
 async def startup() -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-    logger.info("Preloading embedding model and ChromaDB...")
-    await asyncio.to_thread(preload_embedder)
-    await asyncio.to_thread(get_chroma_store)
+    if os.getenv("PRELOAD_AI_MODELS", "").lower() in {"1", "true", "yes"}:
+        from embedder import preload_embedder
+
+        logger.info("Preloading embedding model and ChromaDB...")
+        await asyncio.to_thread(preload_embedder)
+        await asyncio.to_thread(get_chroma_store)
+    else:
+        logger.info("Skipping AI model preload. Set PRELOAD_AI_MODELS=true to enable it.")
     logger.info(
         "Backend ready. OpenAI key …%s (from %s). POST /api/ingest to analyse a repo.",
         env_config.openai_key_suffix(),
