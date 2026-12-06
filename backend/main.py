@@ -111,8 +111,9 @@ async def startup() -> None:
     else:
         logger.info("Skipping AI model preload. Set PRELOAD_AI_MODELS=true to enable it.")
     logger.info(
-        "Backend ready. OpenAI key …%s (from %s). POST /api/ingest to analyse a repo.",
-        env_config.openai_key_suffix(),
+        "Backend ready. LLM key …%s model %s (from %s). POST /api/ingest to analyse a repo.",
+        env_config.llm_key_suffix(),
+        env_config.llm_model(),
         env_config.ENV_FILE,
     )
 

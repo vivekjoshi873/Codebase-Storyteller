@@ -188,7 +188,10 @@ codebase-storyteller/
 | `POSTGRES_USER` | yes | none | PostgreSQL username (used by Docker `db` service) |
 | `POSTGRES_PASSWORD` | yes | none | PostgreSQL password |
 | `POSTGRES_DB` | yes | `codebase` | PostgreSQL database name |
-| `OPENAI_API_KEY` | yes | none | OpenAI secret key for `gpt-4o` streaming in `query.py` |
+| `LLM_API_KEY` | yes | none | Chat API key. Groq free keys (`gsk_…` from console.groq.com/keys) work. `OPENAI_API_KEY` is an optional alias |
+| `LLM_BASE_URL` | no | `https://api.groq.com/openai/v1` when `LLM_API_KEY` is set | OpenAI-compatible chat endpoint used by `query.py` |
+| `LLM_MODEL` | no | `openai/gpt-oss-20b` | Chat model id. The 20B Groq model answers much faster than `openai/gpt-oss-120b`. `OPENAI_MODEL` is an optional alias |
+| `LLM_REASONING_EFFORT` | no | `low` | Groq reasoning budget. `low` returns the first visible tokens sooner |
 | `CHROMA_PERSIST_DIR` | no | `./chroma_data` | Filesystem path for ChromaDB persistent storage |
 | `EMBED_MODEL` | no | `all-MiniLM-L6-v2` | Sentence-transformers model name loaded by `embedder.py` |
 

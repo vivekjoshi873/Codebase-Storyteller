@@ -142,6 +142,7 @@ const GraphPanel = (): JSX.Element => {
     const nodeGroup = svg.append("g").attr("class", "nodes");
     const labelGroup = svg.append("g").attr("class", "labels");
 
+    const largeGraph = nodes.length > 400;
     const simulation = d3
       .forceSimulation<SimNode>(nodes)
       .force(
@@ -149,12 +150,14 @@ const GraphPanel = (): JSX.Element => {
         d3
           .forceLink<SimNode, SimLink>(links)
           .id((node: SimNode) => node.id)
-          .distance(nodes.length > 1000 ? 42 : 80)
+          .distance(largeGraph ? 28 : 80)
           .strength(0.3),
       )
-      .force("charge", d3.forceManyBody<SimNode>().strength(nodes.length > 1000 ? -18 : -180))
-      .force("center", d3.forceCenter(width / 2, height / 2))
-      .force("collision", d3.forceCollide<SimNode>().radius(radius + 8));
+      .force("charge", d3.forceManyBody<SimNode>().strength(largeGraph ? -8 : -180).theta(largeGraph ? 1.4 : 0.9))
+      .force("center", d3.forceCenter(width / 2, height / 2));
+    if (!largeGraph) {
+      simulation.force("collision", d3.forceCollide<SimNode>().radius(radius + 8));
+    }
 
     const link: Selection<SVGLineElement, SimLink, SVGGElement, unknown> = linkGroup
       .selectAll<SVGLineElement, SimLink>("line")
@@ -195,6 +198,7 @@ const GraphPanel = (): JSX.Element => {
     }
 
     const updateConnectedLinks = (nodeId: string, highlighted: boolean): void => {
+      if (largeGraph) return;
       link
         .transition()
         .duration(120)
@@ -262,7 +266,7 @@ const GraphPanel = (): JSX.Element => {
       .drag<SVGCircleElement, SimNode>()
       .on("start", (event: D3DragEvent<SVGCircleElement, SimNode, SimNode>, item: SimNode): void => {
         didDrag = false;
-        if (!event.active) simulation.alphaTarget(0.3).restart();
+        if (!largeGraph && !event.active) simulation.alphaTarget(0.3).restart();
         item.fx = item.x ?? 0;
         item.fy = item.y ?? 0;
       })
@@ -270,28 +274,37 @@ const GraphPanel = (): JSX.Element => {
         didDrag = true;
         item.fx = event.x;
         item.fy = event.y;
+        if (!largeGraph) return;
+        item.x = event.x;
+        item.y = event.y;
+        d3.select(event.sourceEvent.target as SVGCircleElement).attr("cx", event.x).attr("cy", event.y);
       })
       .on("end", (event: D3DragEvent<SVGCircleElement, SimNode, SimNode>, item: SimNode): void => {
-        if (!event.active) simulation.alphaTarget(0);
+        if (!largeGraph && !event.active) simulation.alphaTarget(0);
         item.fx = null;
         item.fy = null;
         if (!didDrag) setSelectedFile(item.id);
       });
     node.call(drag);
 
-    node
-      .style("opacity", 0)
-      .attr("r", 0)
-      .transition()
-      .delay((_item: SimNode, index: number): number => index * 4)
-      .duration(400)
-      .style("opacity", 1)
-      .attr("r", radius)
-      .on("end", function (): void {
-        entranceDoneRef.current = true;
-      });
+    if (largeGraph) {
+      node.style("opacity", 1).attr("r", radius);
+      entranceDoneRef.current = true;
+    } else {
+      node
+        .style("opacity", 0)
+        .attr("r", 0)
+        .transition()
+        .delay((_item: SimNode, index: number): number => index * 4)
+        .duration(400)
+        .style("opacity", 1)
+        .attr("r", radius)
+        .on("end", function (): void {
+          entranceDoneRef.current = true;
+        });
+    }
 
-    simulation.on("tick", (): void => {
+    const paintPositions = (): void => {
       link
         .attr("x1", (item: SimLink) => ((item.source as SimNode).x ?? 0))
         .attr("y1", (item: SimLink) => ((item.source as SimNode).y ?? 0))
@@ -302,7 +315,15 @@ const GraphPanel = (): JSX.Element => {
       if (label) {
         label.attr("x", (item: SimNode) => item.x ?? 0).attr("y", (item: SimNode) => item.y ?? 0);
       }
-    });
+    };
+
+    if (largeGraph) {
+      simulation.stop();
+      for (let step = 0; step < 30; step += 1) simulation.tick();
+      paintPositions();
+    } else {
+      simulation.on("tick", paintPositions);
+    }
 
     const zoom: ZoomBehavior<SVGSVGElement, unknown> = d3
       .zoom<SVGSVGElement, unknown>()
@@ -325,30 +346,27 @@ const GraphPanel = (): JSX.Element => {
     const svg = d3.select(svgRef.current);
     const { nodeFill, nodeStroke, edgeColor, labelColor } = readGraphTheme();
 
+    const activeIds = new Set(activeNodes);
+    const nodeRadius = svg.selectAll<SVGCircleElement, SimNode>("circle[data-node-id]").size() > 1000 ? 3.5 : 5;
+
     svg
       .selectAll<SVGCircleElement, SimNode>("circle[data-node-id]")
-      .classed("node-pulse-active", (item: SimNode) => activeNodes.includes(item.id))
-      .transition()
-      .duration(120)
-      .attr("fill", (item: SimNode) => (activeNodes.includes(item.id) ? ACTIVE_FILL : selectedFile === item.id ? SELECTED_FILL : nodeFill))
-      .attr("stroke", (item: SimNode) => (activeNodes.includes(item.id) ? ACTIVE_FILL : selectedFile === item.id ? SELECTED_FILL : nodeStroke))
+      .classed("node-pulse-active", (item: SimNode) => activeIds.has(item.id))
+      .attr("fill", (item: SimNode) => (activeIds.has(item.id) ? ACTIVE_FILL : selectedFile === item.id ? SELECTED_FILL : nodeFill))
+      .attr("stroke", (item: SimNode) => (activeIds.has(item.id) ? ACTIVE_FILL : selectedFile === item.id ? SELECTED_FILL : nodeStroke))
       .attr("r", (item: SimNode) => {
-        if (activeNodes.includes(item.id)) return 8;
-        if (selectedFile === item.id) return 7;
-        return 5;
+        if (activeIds.has(item.id)) return nodeRadius + 3;
+        if (selectedFile === item.id) return nodeRadius + 2;
+        return nodeRadius;
       })
-      .attr("filter", (item: SimNode) => (activeNodes.includes(item.id) ? "url(#nodePulseGlow)" : selectedFile === item.id ? "url(#nodeGlow)" : null));
+      .attr("filter", (item: SimNode) => (activeIds.has(item.id) ? "url(#nodePulseGlow)" : selectedFile === item.id ? "url(#nodeGlow)" : null));
 
     svg
       .selectAll<SVGTextElement, SimNode>("text[data-label-id]")
-      .transition()
-      .duration(120)
-      .attr("fill", (item: SimNode) => (activeNodes.includes(item.id) ? LABEL_ACTIVE_COLOR : selectedFile === item.id ? LABEL_SELECTED_COLOR : labelColor));
+      .attr("fill", (item: SimNode) => (activeIds.has(item.id) ? LABEL_ACTIVE_COLOR : selectedFile === item.id ? LABEL_SELECTED_COLOR : labelColor));
 
     svg
       .selectAll<SVGLineElement, SimLink>("line")
-      .transition()
-      .duration(120)
       .attr("stroke", (item: SimLink) => {
         const sourceId = getLinkNodeId(item.source as string | number | SimNode);
         const targetId = getLinkNodeId(item.target as string | number | SimNode);

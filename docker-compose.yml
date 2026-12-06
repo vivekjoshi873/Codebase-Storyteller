@@ -14,8 +14,11 @@ services:
   backend:
     build: ./backend
     env_file: .env
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app
     environment:
-      CHROMA_PERSIST_DIR: /app/chroma_data
+      CHROMA_PERSIST_DIR: /data/chroma
+      HF_HOME: /data/hf
+      PRELOAD_AI_MODELS: "true"
     ports:
       - "8000:8000"
     depends_on:
@@ -23,13 +26,15 @@ services:
         condition: service_healthy
     volumes:
       - ./backend:/app
-      - chroma_data:/app/chroma_data
+      - chroma_data:/data/chroma
+      - hf_cache:/data/hf
 
   frontend:
     build: ./frontend
     ports:
       - "5173:5173"
     environment:
+      VITE_API_URL: http://backend:8000
       VITE_PROXY_TARGET: http://backend:8000
     volumes:
       - ./frontend:/app
@@ -38,3 +43,4 @@ services:
 volumes:
   pgdata:
   chroma_data:
+  hf_cache:

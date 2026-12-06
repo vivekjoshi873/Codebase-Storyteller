@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type JSX, type KeyboardEvent, type ChangeEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type JSX, type KeyboardEvent, type ChangeEvent } from "react";
 import { useStore } from "../store";
 import type { ChatMessage, GraphNode } from "@/types";
 import { Button } from "./ui/Button";
@@ -60,33 +60,33 @@ const pathFromUrl = (candidate: string): string => {
   }
 };
 
-const resolveFilePath = (candidate: string, nodes: GraphNode[]): string | null => {
-  const normalized = normalizeFileCandidate(pathFromUrl(candidate));
-  if (!normalized) return null;
-
-  const exact = nodes.find((node) => node.id === normalized);
-  if (exact) return exact.id;
-
-  const byNormalizedId = nodes.find((node) => normalizeFileCandidate(node.id) === normalized);
-  if (byNormalizedId) return byNormalizedId.id;
-
-  const byLabel = nodes.find((node) => normalizeFileCandidate(node.label) === normalized);
-  if (byLabel) return byLabel.id;
-
-  const bySuffix = normalized.includes("/")
-    ? nodes.find((node) => normalizeFileCandidate(node.id).endsWith(`/${normalized}`))
-    : nodes.find((node) => normalizeFileCandidate(node.id).endsWith(`/${normalized}`) || normalizeFileCandidate(node.label) === normalized);
-
-  return bySuffix?.id ?? null;
+const buildFileIndex = (nodes: GraphNode[]): Map<string, string> => {
+  const index = new Map<string, string>();
+  for (const node of nodes) {
+    index.set(node.id, node.id);
+    const normalized = normalizeFileCandidate(node.id);
+    if (!index.has(normalized)) index.set(normalized, node.id);
+    const baseName = normalized.split("/").pop();
+    if (baseName && !index.has(baseName)) index.set(baseName, node.id);
+    const label = normalizeFileCandidate(node.label);
+    if (label && !index.has(label)) index.set(label, node.id);
+  }
+  return index;
 };
 
-const parseParagraphParts = (paragraph: string, nodes: GraphNode[]): ParsedPart[] => {
+const resolveFilePath = (candidate: string, index: Map<string, string>): string | null => {
+  const normalized = normalizeFileCandidate(pathFromUrl(candidate));
+  if (!normalized) return null;
+  return index.get(normalized) ?? index.get(normalized.split("/").pop() ?? "") ?? null;
+};
+
+const parseParagraphParts = (paragraph: string, index: Map<string, string>): ParsedPart[] => {
   const parts = paragraph.split(FILE_TOKEN_PATTERN);
   return parts
     .filter((part) => part.length > 0)
     .map((part): ParsedPart => {
       const candidate = extractCandidateFromToken(part);
-      const target = resolveFilePath(candidate, nodes);
+      const target = resolveFilePath(candidate, index);
       if (target) {
         return {
           type: "file",
@@ -105,7 +105,7 @@ const parseParagraphParts = (paragraph: string, nodes: GraphNode[]): ParsedPart[
 interface MessageBubbleProps {
   message: ChatMessage;
   isStreamingCurrent: boolean;
-  graphNodes: GraphNode[];
+  fileIndex: Map<string, string>;
   onFileClick: (path: string) => void;
 }
 
@@ -113,7 +113,7 @@ const Spinner = (): JSX.Element => (
   <span className="w-3 h-3 border border-[#8A8A9A] dark:border-[#5A5A68] border-t-accent rounded-full animate-spin-fast flex-shrink-0" aria-hidden="true" />
 );
 
-const MessageBubble = ({ message, isStreamingCurrent, graphNodes, onFileClick }: MessageBubbleProps): JSX.Element => {
+const MessageBubble = ({ message, isStreamingCurrent, fileIndex, onFileClick }: MessageBubbleProps): JSX.Element => {
   if (message.role === "user") {
     return (
       <div className="flex flex-col items-end gap-1 animate-slide-right">
@@ -141,7 +141,7 @@ const MessageBubble = ({ message, isStreamingCurrent, graphNodes, onFileClick }:
           <>
             {parseMessageText(message.text).map((paragraph, paragraphIndex) => (
               <NarrativeMarker key={`${message.id}-${paragraphIndex}`} className="mb-3 last:mb-0">
-                {parseParagraphParts(paragraph, graphNodes).map((part, index) => {
+                {parseParagraphParts(paragraph, fileIndex).map((part, index) => {
                   if (part.type === "file") {
                     return (
                       <button
@@ -170,12 +170,83 @@ const MessageBubble = ({ message, isStreamingCurrent, graphNodes, onFileClick }:
   );
 };
 
-const ChatPanel = (): JSX.Element => {
+interface ChatComposerProps {
+  repoId: string | null;
+  asking: boolean;
+  onAsk: (question: string) => void;
+  onCancel: () => void;
+}
+
+const ChatComposer = ({ repoId, asking, onAsk, onCancel }: ChatComposerProps): JSX.Element => {
   const [question, setQuestion] = useState<string>("");
-  const [asking, setAsking] = useState<boolean>(false);
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const handleAsk = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    if (!question.trim() || !repoId || asking) return;
+    const nextQuestion = question.trim();
+    setQuestion("");
+    if (textareaRef.current) textareaRef.current.style.height = "auto";
+    onAsk(nextQuestion);
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      event.currentTarget.form?.requestSubmit();
+    }
+  };
+
+  return (
+    <div className="theme-aware flex-shrink-0 bg-[#F2EFE8] dark:bg-[#0A0A0F] border-t border-black/[0.06] dark:border-white/[0.06]">
+      <form onSubmit={handleAsk} className="flex items-end gap-0">
+        <Input
+          multiline
+          ref={textareaRef}
+          placeholder={repoId ? "Ask anything about this codebase..." : "Analyse a repo first"}
+          value={question}
+          onChange={(event: ChangeEvent<HTMLTextAreaElement>): void => setQuestion(event.target.value)}
+          onKeyDown={handleKeyDown}
+          onInput={(event: FormEvent<HTMLTextAreaElement>): void => {
+            const target = event.currentTarget;
+            target.style.height = "auto";
+            target.style.height = `${Math.min(target.scrollHeight, 140)}px`;
+          }}
+          disabled={!repoId || asking}
+          rows={1}
+          className="flex-1 bg-transparent border-0 px-5 py-4 outline-none resize-none placeholder:text-[#8A8A9A] dark:placeholder:text-[#5A5A68] min-h-[52px] max-h-[140px] text-sm leading-relaxed disabled:cursor-not-allowed"
+        />
+        {asking ? (
+          <Button
+            variant="secondary"
+            onClick={onCancel}
+            className="w-14 h-full min-h-[52px] rounded-none border-y-0 border-r-0 border-l border-black/[0.08] dark:border-white/[0.08] text-red-500 hover:text-red-600 active:scale-[0.95]"
+            title="Cancel processing"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
+              <path fillRule="evenodd" d="M4.5 7.5a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3v-9Z" clipRule="evenodd" />
+            </svg>
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            disabled={!repoId || !question.trim()}
+            className="w-14 h-full min-h-[52px] rounded-none border-y-0 border-r-0 border-l border-black/[0.08] dark:border-white/[0.08] font-bold"
+          >
+            -&gt;
+          </Button>
+        )}
+      </form>
+    </div>
+  );
+};
+
+const ChatPanel = (): JSX.Element => {
+  const [asking, setAsking] = useState<boolean>(false);
+  const messageListRef = useRef<HTMLDivElement | null>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
+  const pendingTokensRef = useRef<string>("");
+  const paintFrameRef = useRef<number>(0);
 
   const repoId = useStore((s) => s.repoId);
   const graphData = useStore((s) => s.graphData);
@@ -187,15 +258,26 @@ const ChatPanel = (): JSX.Element => {
   const setSelectedFile = useStore((s) => s.setSelectedFile);
   const clearLastStreaming = useStore((s) => s.clearLastStreaming);
 
+  const fileIndex = useMemo(() => buildFileIndex(graphData.nodes), [graphData.nodes]);
   const status: "ready" | "waiting" | "streaming" = asking ? "streaming" : repoId ? "ready" : "waiting";
 
-  const handleFileClick = (path: string): void => {
+  const handleFileClick = useCallback((path: string): void => {
     setSelectedFile(path);
     setActiveNodes([path]);
-  };
+  }, [setActiveNodes, setSelectedFile]);
+
+  const flushTokens = useCallback((): void => {
+    paintFrameRef.current = 0;
+    const pending = pendingTokensRef.current;
+    if (!pending) return;
+    pendingTokensRef.current = "";
+    updateLastMessage(pending);
+  }, [updateLastMessage]);
 
   useEffect((): void => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const list = messageListRef.current;
+    if (!list) return;
+    list.scrollTop = list.scrollHeight;
   }, [chatMessages]);
 
   useEffect((): (() => void) => {
@@ -205,6 +287,10 @@ const ChatPanel = (): JSX.Element => {
   }, []);
 
   const finishStream = (): void => {
+    if (paintFrameRef.current) {
+      window.cancelAnimationFrame(paintFrameRef.current);
+    }
+    flushTokens();
     eventSourceRef.current?.close();
     eventSourceRef.current = null;
     setAsking(false);
@@ -232,7 +318,9 @@ const ChatPanel = (): JSX.Element => {
     eventSourceRef.current = source;
 
     source.addEventListener("message", (event: MessageEvent<string>): void => {
-      updateLastMessage(event.data);
+      pendingTokensRef.current += event.data;
+      if (paintFrameRef.current) return;
+      paintFrameRef.current = window.requestAnimationFrame(flushTokens);
     });
 
     source.addEventListener("highlight", (event: MessageEvent<string>): void => {
@@ -262,29 +350,16 @@ const ChatPanel = (): JSX.Element => {
     };
   };
 
-  const handleAsk = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
-    event.preventDefault();
+  const handleAsk = (question: string): void => {
     if (!question.trim() || !repoId || asking) return;
-
-    const q = question.trim();
-    setQuestion("");
-    if (textareaRef.current) textareaRef.current.style.height = "auto";
     setAsking(true);
-    startSSEQuery(q);
+    startSSEQuery(question.trim());
   };
 
   const handleSuggestion = (suggestion: string): void => {
     if (!repoId || asking) return;
     setAsking(true);
     startSSEQuery(suggestion);
-  };
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      const form = event.currentTarget.form;
-      if (form) form.requestSubmit();
-    }
   };
 
   return (
@@ -301,7 +376,7 @@ const ChatPanel = (): JSX.Element => {
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto px-5 py-5 space-y-7">
+      <div ref={messageListRef} className="flex-1 overflow-y-auto px-5 py-5 space-y-7">
         {chatMessages.length === 0 ? (
           <div className="h-full flex flex-col justify-center">
             <p className="eyebrow text-[#8A8A9A] dark:text-[#5A5A68] mb-3">ASK THE CODEBASE</p>
@@ -331,56 +406,14 @@ const ChatPanel = (): JSX.Element => {
               key={message.id || `${message.role}-${index}`}
               message={message}
               isStreamingCurrent={asking && index === chatMessages.length - 1}
-              graphNodes={graphData.nodes}
+              fileIndex={fileIndex}
               onFileClick={handleFileClick}
             />
           ))
         )}
-        <div ref={messagesEndRef} />
       </div>
 
-      <div className="theme-aware flex-shrink-0 bg-[#F2EFE8] dark:bg-[#0A0A0F] border-t border-black/[0.06] dark:border-white/[0.06]">
-        <form onSubmit={handleAsk} className="flex items-end gap-0">
-          <Input
-            multiline
-            ref={textareaRef}
-            placeholder={repoId ? "Ask anything about this codebase..." : "Analyse a repo first"}
-            value={question}
-            onChange={(event: ChangeEvent<HTMLTextAreaElement>): void => setQuestion(event.target.value)}
-            onKeyDown={handleKeyDown}
-            onInput={(event: FormEvent<HTMLTextAreaElement>): void => {
-              const target = event.currentTarget;
-              target.style.height = "auto";
-              target.style.height = `${target.scrollHeight}px`;
-            }}
-            disabled={!repoId || asking}
-            rows={1}
-            className="flex-1 bg-transparent border-0 px-5 py-4 outline-none resize-none placeholder:text-[#8A8A9A] dark:placeholder:text-[#5A5A68] min-h-[52px] max-h-[140px] text-sm leading-relaxed disabled:cursor-not-allowed"
-          />
-          {asking ? (
-            <Button
-              variant="secondary"
-              onClick={handleCancel}
-              className="w-14 h-full min-h-[52px] rounded-none border-y-0 border-r-0 border-l border-black/[0.08] dark:border-white/[0.08] text-red-500 hover:text-red-600 active:scale-[0.95]"
-              title="Cancel processing"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
-                <path fillRule="evenodd" d="M4.5 7.5a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3v-9Z" clipRule="evenodd" />
-              </svg>
-            </Button>
-          ) : (
-            <Button
-              type="submit"
-              disabled={!repoId || !question.trim()}
-              className="w-14 h-full min-h-[52px] rounded-none border-y-0 border-r-0 border-l border-black/[0.08] dark:border-white/[0.08] font-bold"
-            >
-              -&gt;
-            </Button>
-          )}
-        </form>
-        <div className="theme-aware flex items-center justify-between px-5 py-2 border-t border-black/[0.06] dark:border-white/[0.06]">
-        </div>
-      </div>
+      <ChatComposer repoId={repoId} asking={asking} onAsk={handleAsk} onCancel={handleCancel} />
     </div>
   );
 };

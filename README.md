@@ -140,7 +140,7 @@ The UI is a three-panel workspace tuned for exploration. The **left panel** rend
 
 - [Docker Desktop 4.x](https://www.docker.com/products/docker-desktop/) (or Docker Engine + Compose plugin)
 - [Git 2.x](https://git-scm.com/)
-- [OpenAI API key](https://platform.openai.com/api-keys) with access to **gpt-4o**
+- [Groq API key](https://console.groq.com/keys) (free; no OpenAI key required)
 - *(Optional, for local dev)* [Python 3.11+](https://www.python.org/downloads/) and [Node 20+](https://nodejs.org/)
 
 ### Option A — Docker (recommended, one command)
@@ -158,7 +158,7 @@ cd Codebase-Storyteller
 cp .env.example .env
 ```
 
-Open `.env` and set `OPENAI_API_KEY` to your key. All other values work as-is for local Docker.
+Open `.env` and set `LLM_API_KEY` to a free Groq key from https://console.groq.com/keys. All other values work as-is for local Docker. An OpenAI key is not required.
 
 **Step 3 — Start everything**
 
@@ -228,7 +228,9 @@ This starts PostgreSQL without the other services. Set `DATABASE_URL` in `.env` 
 | `POSTGRES_USER` | yes | — | PostgreSQL username |
 | `POSTGRES_PASSWORD` | yes | — | PostgreSQL password |
 | `POSTGRES_DB` | yes | `codebase` | PostgreSQL database name |
-| `OPENAI_API_KEY` | yes | — | OpenAI secret key (gpt-4o access needed) |
+| `LLM_API_KEY` | yes | — | Groq API key for chat (`gsk_…`). `OPENAI_API_KEY` is an optional alias |
+| `LLM_BASE_URL` | no | Groq | OpenAI-compatible base URL, default `https://api.groq.com/openai/v1` |
+| `LLM_MODEL` | no | `openai/gpt-oss-120b` | Chat model id sent to that endpoint |
 | `CHROMA_PERSIST_DIR` | no | `./chroma_data` | Where ChromaDB stores its index |
 | `EMBED_MODEL` | no | `all-MiniLM-L6-v2` | HuggingFace model for embeddings |
 
@@ -237,7 +239,9 @@ DATABASE_URL=postgresql+asyncpg://user:pass@db:5432/codebase
 POSTGRES_USER=user
 POSTGRES_PASSWORD=pass
 POSTGRES_DB=codebase
-OPENAI_API_KEY=sk-...
+LLM_API_KEY=gsk-...
+LLM_BASE_URL=https://api.groq.com/openai/v1
+LLM_MODEL=openai/gpt-oss-120b
 CHROMA_PERSIST_DIR=./chroma_data
 EMBED_MODEL=all-MiniLM-L6-v2
 ```

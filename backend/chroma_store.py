@@ -8,13 +8,13 @@ from uuid import UUID
 import chromadb
 
 BACKEND_ROOT = Path(__file__).resolve().parent
-PROJECT_ROOT = env_config.PROJECT_ROOT
 
 
 def _resolve_persist_dir() -> str:
-    persist_dir = Path(os.getenv("CHROMA_PERSIST_DIR", "./chroma_data"))
+    """Keep the database outside the backend folder so uvicorn --reload does not restart mid-ingest."""
+    persist_dir = Path(os.getenv("CHROMA_PERSIST_DIR", "../chroma_data"))
     if not persist_dir.is_absolute():
-        persist_dir = BACKEND_ROOT / persist_dir
+        persist_dir = (BACKEND_ROOT / persist_dir).resolve()
     persist_dir.mkdir(parents=True, exist_ok=True)
     return str(persist_dir)
 
@@ -125,5 +125,11 @@ _chroma_store: ChromaStore | None = None
 def get_chroma_store() -> ChromaStore:
     global _chroma_store
     if _chroma_store is None:
-        _chroma_store = ChromaStore()
+        try:
+            _chroma_store = ChromaStore()
+        except Exception:
+            from chromadb.api.shared_system_client import SharedSystemClient
+
+            SharedSystemClient.clear_system_cache()
+            raise
     return _chroma_store
