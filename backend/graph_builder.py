@@ -4,20 +4,41 @@ import re
 from pathlib import Path
 
 SKIP_DIRS = {
+    ".cache",
     ".git",
     ".hg",
     ".mypy_cache",
     ".next",
+    ".nuxt",
+    ".output",
     ".pytest_cache",
     ".ruff_cache",
+    ".storybook",
     ".tox",
+    ".turbo",
     ".venv",
+    "__mocks__",
     "__pycache__",
+    "__tests__",
     "build",
     "coverage",
+    "cypress",
     "dist",
+    "docs",
+    "documentation",
+    "e2e",
+    "fixtures",
+    "generated",
+    "mocks",
     "node_modules",
+    "out",
+    "playwright",
+    "public",
     "site-packages",
+    "stories",
+    "storybook",
+    "test",
+    "tests",
     "vendor",
     "venv",
 }
@@ -354,12 +375,15 @@ def _dedupe_edges(edges: list[dict]) -> list[dict]:
 # Public entry point
 # ---------------------------------------------------------------------------
 
-def build_graph(repo_path: str) -> dict:
+def build_graph(
+    repo_path: str,
+    preloaded_files: list[tuple[str, str]] | None = None,
+) -> dict:
     """Walk *repo_path* and return a D3-compatible dependency graph.
 
     Nodes are every ``.py``, ``.ts``, and ``.tsx`` file found (excluding
-    directories in SKIP_DIRS).  Node IDs are forward-slash relative paths
-    like ``"src/click/core.py"``.
+    directories in SKIP_DIRS), or the optional *preloaded_files* list of
+    ``(rel_path, content)`` pairs when callers already scanned the tree.
 
     Edges connect files through their import statements.  Both ends of
     every edge are guaranteed to be valid node IDs — edges pointing to
@@ -383,46 +407,40 @@ def build_graph(repo_path: str) -> dict:
     # ------------------------------------------------------------------
     # Step 2 — collect every code file path for TypeScript resolution.
     # ------------------------------------------------------------------
-    all_file_paths: set[str] = set()
-    for root, dirs, files in os.walk(repo_path):
-        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
-        for filename in files:
-            full_path = Path(root) / filename
-            if full_path.suffix.lower() not in CODE_EXTENSIONS:
-                continue
-            try:
-                rel = str(full_path.relative_to(repo_root)).replace("\\", "/")
-            except ValueError:
-                continue
-            all_file_paths.add(rel)
+    file_entries: list[tuple[str, str]] = []
+    if preloaded_files is not None:
+        file_entries = list(preloaded_files)
+    else:
+        for root, dirs, files in os.walk(repo_path):
+            dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+            for filename in files:
+                full_path = Path(root) / filename
+                if full_path.suffix.lower() not in CODE_EXTENSIONS:
+                    continue
+                try:
+                    rel = str(full_path.relative_to(repo_root)).replace("\\", "/")
+                except ValueError:
+                    continue
+                try:
+                    content = full_path.read_text(encoding="utf-8", errors="ignore")
+                except OSError:
+                    continue
+                file_entries.append((rel, content))
+
+    all_file_paths: set[str] = {rel for rel, _content in file_entries}
 
     # ------------------------------------------------------------------
-    # Step 3 — walk files a second time, building nodes and edges.
+    # Step 3 — build nodes and edges from the selected files.
     # ------------------------------------------------------------------
-    for root, dirs, files in os.walk(repo_path):
-        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
-        for filename in files:
-            full_path = Path(root) / filename
-            ext = full_path.suffix.lower()
-            if ext not in CODE_EXTENSIONS:
-                continue
+    for rel_path, content in file_entries:
+        filename = Path(rel_path).name
+        ext = Path(rel_path).suffix.lower()
+        nodes.append({"id": rel_path, "label": filename})
 
-            try:
-                rel_path = str(full_path.relative_to(repo_root)).replace("\\", "/")
-            except ValueError:
-                continue
-
-            try:
-                content = full_path.read_text(encoding="utf-8", errors="ignore")
-            except OSError:
-                continue
-
-            nodes.append({"id": rel_path, "label": filename})
-
-            if ext == ".py":
-                raw_edges.extend(_python_edges(rel_path, content, module_map))
-            else:
-                raw_edges.extend(_typescript_edges(rel_path, content, all_file_paths))
+        if ext == ".py":
+            raw_edges.extend(_python_edges(rel_path, content, module_map))
+        else:
+            raw_edges.extend(_typescript_edges(rel_path, content, all_file_paths))
 
     # ------------------------------------------------------------------
     # Step 4 — final safety filter: remove any edge whose source or

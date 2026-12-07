@@ -33,7 +33,7 @@ export interface ChatMessage {
   streaming: boolean;
 }
 
-export type RepoStatus = "pending" | "processing" | "done" | "failed";
+export type RepoStatus = "pending" | "processing" | "ready" | "done" | "failed";
 
 export interface IngestRequest {
   url: string;
@@ -49,6 +49,7 @@ export interface StatusResponse {
   status: RepoStatus;
   graph?: GraphData;
   error?: string;
+  progress?: string | null;
 }
 
 export interface AppStore {

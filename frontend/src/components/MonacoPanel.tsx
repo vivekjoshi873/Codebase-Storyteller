@@ -47,17 +47,17 @@ const defineThemes = (monaco: typeof import("monaco-editor")): void => {
       { token: "delimiter", foreground: "3D3D4A" },
     ],
     colors: {
-      "editor.background": "#050507",
-      "editor.foreground": "#9B9BA8",
-      "editor.lineHighlightBackground": "#0A0A0F",
-      "editor.lineHighlightBorder": "#111118",
-      "editor.selectionBackground": "rgba(232,168,56,0.15)",
-      "editor.inactiveSelectionBackground": "#111118",
-      "editorLineNumber.foreground": "#1F1F28",
-      "editorLineNumber.activeForeground": "#3D3D4A",
-      "editorCursor.foreground": "#E8A838",
-      "editorIndentGuide.background1": "#111118",
-      "editorIndentGuide.activeBackground1": "#18181F",
+      "editor.background": "#171717",
+      "editor.foreground": "#e5e5e5",
+      "editor.lineHighlightBackground": "#1f1f1f",
+      "editor.lineHighlightBorder": "#262626",
+      "editor.selectionBackground": "rgba(59,130,246,0.28)",
+      "editor.inactiveSelectionBackground": "#262626",
+      "editorLineNumber.foreground": "#525252",
+      "editorLineNumber.activeForeground": "#a3a3a3",
+      "editorCursor.foreground": "#3b82f6",
+      "editorIndentGuide.background1": "#262626",
+      "editorIndentGuide.activeBackground1": "#404040",
       "editorWhitespace.foreground": "#18181F",
       "editorBracketMatch.background": "rgba(232,168,56,0.08)",
       "editorBracketMatch.border": "rgba(232,168,56,0.30)",
@@ -88,21 +88,21 @@ const defineThemes = (monaco: typeof import("monaco-editor")): void => {
       { token: "delimiter", foreground: "A0A0B0" },
     ],
     colors: {
-      "editor.background": "#F2EFE8",
-      "editor.foreground": "#2A2A38",
-      "editor.lineHighlightBackground": "#E8E5DC",
-      "editor.lineHighlightBorder": "#DEDAD0",
-      "editor.selectionBackground": "rgba(184,92,0,0.12)",
-      "editor.inactiveSelectionBackground": "#DED8CC",
-      "editorLineNumber.foreground": "#C8C4B8",
-      "editorLineNumber.activeForeground": "#A0A0B0",
-      "editorCursor.foreground": "#B85C00",
-      "editorIndentGuide.background1": "#DEDAD0",
-      "editorIndentGuide.activeBackground1": "#C8C4B8",
-      "editorWhitespace.foreground": "#D8D4C8",
+      "editor.background": "#ffffff",
+      "editor.foreground": "#171717",
+      "editor.lineHighlightBackground": "#f3f4f6",
+      "editor.lineHighlightBorder": "#e5e7eb",
+      "editor.selectionBackground": "rgba(59,130,246,0.16)",
+      "editor.inactiveSelectionBackground": "#f3f4f6",
+      "editorLineNumber.foreground": "#d1d5db",
+      "editorLineNumber.activeForeground": "#6b7280",
+      "editorCursor.foreground": "#3b82f6",
+      "editorIndentGuide.background1": "#e5e7eb",
+      "editorIndentGuide.activeBackground1": "#d1d5db",
+      "editorWhitespace.foreground": "#e5e7eb",
       "editorBracketMatch.background": "rgba(184,92,0,0.08)",
       "editorBracketMatch.border": "rgba(184,92,0,0.25)",
-      "scrollbar.shadow": "#F2EFE8",
+      "scrollbar.shadow": "#ffffff",
       "scrollbarSlider.background": "rgba(0,0,0,0.08)",
       "scrollbarSlider.hoverBackground": "rgba(0,0,0,0.12)",
       "scrollbarSlider.activeBackground": "rgba(0,0,0,0.18)",
@@ -198,19 +198,19 @@ const MonacoPanel = (): JSX.Element => {
 
   if (!selectedFile) {
     return (
-      <div className="theme-aware flex flex-col h-full bg-[#F2EFE8] dark:bg-[#050507]">
-        <div className="theme-aware flex items-center justify-between h-10 px-5 bg-[#E8E5DC] dark:bg-[#0A0A0F] border-b border-black/[0.08] dark:border-white/[0.06] flex-shrink-0">
-          <span className="eyebrow text-[#8A8A9A] dark:text-[#5A5A68]">CODE VIEWER</span>
+      <div className="theme-aware flex flex-col h-full bg-background">
+        <div className="theme-aware flex items-center justify-between h-10 px-5 bg-card border-b border-border flex-shrink-0">
+          <span className="eyebrow text-muted-foreground">CODE VIEWER</span>
           <span className="eyebrow text-[#C0C0CC] dark:text-[#36363F]">-</span>
         </div>
         <div className="flex flex-col justify-center h-full px-6">
-          <p className="eyebrow text-[#8A8A9A] dark:text-[#5A5A68] mb-3">NO FILE SELECTED</p>
-          <p className="text-sm text-[#8A8A9A] dark:text-[#5A5A68] leading-relaxed max-w-[160px] transition-colors duration-200 ease-out">
+          <p className="eyebrow text-muted-foreground mb-3">NO FILE SELECTED</p>
+          <p className="text-sm text-muted-foreground leading-relaxed max-w-[160px] transition-colors duration-200 ease-out">
             Click a node on the graph. Files cited by the AI open here automatically.
           </p>
           <div className="mt-6 flex items-center gap-2">
             <span className="text-[11px] text-[#C0C0CC] dark:text-[#36363F]">Or press</span>
-            <kbd className="mono-data text-[10px] px-1.5 py-0.5 rounded bg-[#DEDAD0] dark:bg-[#18181F] border border-black/[0.08] dark:border-white/[0.06] text-[#8A8A9A] dark:text-[#5A5A68]">Cmd K</kbd>
+            <kbd className="mono-data text-[10px] px-1.5 py-0.5 rounded bg-muted border border-border text-muted-foreground">Cmd K</kbd>
             <span className="text-[11px] text-[#C0C0CC] dark:text-[#36363F]">to search files</span>
           </div>
         </div>
@@ -219,24 +219,24 @@ const MonacoPanel = (): JSX.Element => {
   }
 
   return (
-    <div className="theme-aware flex flex-col h-full bg-[#F2EFE8] dark:bg-[#050507]">
-      <div className="theme-aware flex items-center justify-between h-10 px-5 bg-[#E8E5DC] dark:bg-[#0A0A0F] border-b border-black/[0.08] dark:border-white/[0.06] flex-shrink-0">
+    <div className="theme-aware flex flex-col h-full bg-background">
+      <div className="theme-aware flex items-center justify-between h-10 px-5 bg-card border-b border-border flex-shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="mono-data text-sm text-[#0F0F12] dark:text-[#F2F2F4] truncate transition-colors duration-200 ease-out">{fileName}</span>
+          <span className="mono-data text-sm text-foreground truncate transition-colors duration-200 ease-out">{fileName}</span>
           {fileExt && (
-            <span className="mono-data text-[10px] text-[#8A8A9A] dark:text-[#5A5A68] border border-black/[0.08] dark:border-white/[0.06] rounded px-1.5 py-0.5 bg-[#DEDAD0] dark:bg-[#18181F] transition-colors duration-200 ease-out">
+            <span className="mono-data text-[10px] text-muted-foreground border border-border rounded px-1.5 py-0.5 bg-muted transition-colors duration-200 ease-out">
               .{fileExt}
             </span>
           )}
         </div>
         <div className="flex items-center gap-3 min-w-0">
-          <span className="mono-data text-[11px] text-[#8A8A9A] dark:text-[#5A5A68] truncate max-w-[130px] transition-colors duration-200 ease-out" title={selectedFile}>{selectedFile}</span>
+          <span className="mono-data text-[11px] text-muted-foreground truncate max-w-[130px] transition-colors duration-200 ease-out" title={selectedFile}>{selectedFile}</span>
           <button
             type="button"
             onClick={(): void => {
               void handleCopyPath();
             }}
-            className="w-6 h-6 flex items-center justify-center rounded hover:bg-[#DEDAD0] dark:hover:bg-[#18181F] text-[#8A8A9A] dark:text-[#5A5A68] hover:text-[#4A4A58] dark:hover:text-[#9B9BA8] transition-all duration-200 ease-out cursor-pointer"
+            className="w-6 h-6 flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-[#4A4A58] dark:hover:text-[#9B9BA8] transition-all duration-200 ease-out cursor-pointer"
             aria-label="Copy file path"
           >
             copy
@@ -246,7 +246,7 @@ const MonacoPanel = (): JSX.Element => {
 
       <div className="flex-1 transition-opacity" style={{ opacity, transitionDuration: "120ms" }}>
         {loading ? (
-          <div className="flex items-center justify-center h-full text-sm text-[#8A8A9A] dark:text-[#5A5A68] font-mono">Loading {fileName}...</div>
+          <div className="flex items-center justify-center h-full text-sm text-muted-foreground font-mono">Loading {fileName}...</div>
         ) : (
           <Editor
             height="100%"

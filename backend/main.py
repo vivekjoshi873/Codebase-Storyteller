@@ -13,9 +13,11 @@ from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from sqlalchemy import text
+
 from database import AsyncSessionLocal, Base, engine, get_db
 from chroma_store import get_chroma_store
-from ingest import ingest_repo
+from ingest import embed_chunks, ingest_repo
 from models import Chunk, Repo
 from query import stream_answer
 from schemas import IngestRequest, IngestResponse, RepoStatusResponse
@@ -66,7 +68,19 @@ def _parse_graph(graph_json: str | None) -> dict:
         return {"nodes": [], "edges": []}
 
 
+async def _set_repo_progress(repo_id: UUID, progress: str | None, status: str | None = None) -> None:
+    async with AsyncSessionLocal() as db:
+        repo = await db.get(Repo, repo_id)
+        if repo is None:
+            return
+        repo.progress = progress
+        if status is not None:
+            repo.status = status
+        await db.commit()
+
+
 async def _run_ingest_job(repo_id: UUID, repo_url: str) -> None:
+    chunks: list[dict] = []
     async with AsyncSessionLocal() as db:
         repo = await db.get(Repo, repo_id)
         if repo is None:
@@ -74,6 +88,9 @@ async def _run_ingest_job(repo_id: UUID, repo_url: str) -> None:
             return
 
         try:
+            repo.progress = "Cloning repository…"
+            await db.commit()
+
             graph, chunks = await ingest_repo(repo_url, repo_id)
 
             db.add_all(
@@ -88,13 +105,53 @@ async def _run_ingest_job(repo_id: UUID, repo_url: str) -> None:
                 ]
             )
 
-            repo.status = "done"
+            # Unlock the workspace as soon as the graph exists.
+            repo.status = "ready"
             repo.graph_json = json.dumps(graph)
+            repo.progress = (
+                f"Graph ready. Indexing 0/{len(chunks)} chunks for chat…"
+                if chunks
+                else "Graph ready."
+            )
             await db.commit()
         except Exception as exc:
             logger.exception("Ingest failed for %s", repo_url)
             repo.status = "failed"
+            repo.progress = None
             repo.graph_json = json.dumps({"error": str(exc)})
+            await db.commit()
+            return
+
+    if not chunks:
+        await _set_repo_progress(repo_id, None, status="done")
+        return
+
+    loop = asyncio.get_running_loop()
+
+    def on_progress(done: int, total: int) -> None:
+        message = f"Indexing {done}/{total} chunks for chat…"
+        future = asyncio.run_coroutine_threadsafe(
+            _set_repo_progress(repo_id, message, status="ready"),
+            loop,
+        )
+        try:
+            future.result(timeout=30)
+        except Exception:
+            logger.exception("Failed to update ingest progress for %s", repo_id)
+
+    try:
+        await asyncio.to_thread(embed_chunks, repo_id, chunks, on_progress)
+        await _set_repo_progress(repo_id, None, status="done")
+        logger.info("Embeddings complete for %s (%s chunks)", repo_url, len(chunks))
+    except Exception as exc:
+        logger.exception("Embedding failed for %s", repo_url)
+        async with AsyncSessionLocal() as db:
+            repo = await db.get(Repo, repo_id)
+            if repo is None:
+                return
+            # Keep the graph usable even if indexing fails.
+            repo.status = "ready"
+            repo.progress = f"Graph ready. Chat indexing failed: {exc}"
             await db.commit()
 
 
@@ -102,6 +159,9 @@ async def _run_ingest_job(repo_id: UUID, repo_url: str) -> None:
 async def startup() -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.execute(
+            text("ALTER TABLE repos ADD COLUMN IF NOT EXISTS progress TEXT")
+        )
     if os.getenv("PRELOAD_AI_MODELS", "").lower() in {"1", "true", "yes"}:
         from embedder import preload_embedder
 
@@ -127,7 +187,7 @@ async def api_ingest(
     repo_url = body.url.strip()
     cached_result = await db.execute(
         select(Repo)
-        .where(Repo.url == repo_url, Repo.status.in_(["processing", "done"]))
+        .where(Repo.url == repo_url, Repo.status.in_(["processing", "ready", "done"]))
         .order_by(desc(Repo.created_at))
         .limit(1)
     )
@@ -165,11 +225,13 @@ async def api_repo_status(repo_id: UUID, db: AsyncSession = Depends(get_db)):
 
     graph = _parse_graph(repo.graph_json)
     error = graph.get("error") if repo.status == "failed" else None
+    graph_ready = repo.status in {"ready", "done"}
     return RepoStatusResponse(
         repo_id=repo.id,
         status=repo.status,
-        graph=graph if repo.status == "done" else {"nodes": [], "edges": []},
+        graph=graph if graph_ready else {"nodes": [], "edges": []},
         error=error,
+        progress=repo.progress,
     )
 
 

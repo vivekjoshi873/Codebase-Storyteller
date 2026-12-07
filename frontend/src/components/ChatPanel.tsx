@@ -117,8 +117,8 @@ const MessageBubble = ({ message, isStreamingCurrent, fileIndex, onFileClick }: 
   if (message.role === "user") {
     return (
       <div className="flex flex-col items-end gap-1 animate-slide-right">
-        <span className="eyebrow text-[#8A8A9A] dark:text-[#5A5A68]">YOU</span>
-        <div className="max-w-[78%] px-4 py-3 rounded-xl rounded-br-sm bg-[#DEDAD0] dark:bg-[#1F1F28] border border-black/[0.10] dark:border-white/[0.08] text-sm text-[#0F0F12] dark:text-[#F2F2F4] leading-relaxed transition-colors duration-200 ease-out">
+        <span className="eyebrow text-muted-foreground">YOU</span>
+        <div className="max-w-[78%] px-4 py-3 rounded-xl rounded-br-sm bg-muted border border-black/[0.10] dark:border-white/[0.08] text-sm text-foreground leading-relaxed transition-colors duration-200 ease-out">
           {message.text}
         </div>
       </div>
@@ -128,12 +128,12 @@ const MessageBubble = ({ message, isStreamingCurrent, fileIndex, onFileClick }: 
   return (
     <div className="flex flex-col gap-2 animate-slide-left">
       <div className="flex items-center gap-3">
-        <span className="eyebrow text-[#8A8A9A] dark:text-[#5A5A68]">AI</span>
-        <div className="flex-1 h-px bg-black/[0.08] dark:bg-white/[0.06] transition-colors duration-200 ease-out" />
+        <span className="eyebrow text-muted-foreground">AI</span>
+        <div className="flex-1 h-px bg-border transition-colors duration-200 ease-out" />
       </div>
-      <div className="text-sm text-[#4A4A58] dark:text-[#9B9BA8] leading-[1.75] pl-0 transition-colors duration-200 ease-out">
+      <div className="text-sm text-muted-foreground leading-[1.75] pl-0 transition-colors duration-200 ease-out">
         {message.streaming && message.text === "" ? (
-          <div className="flex items-center gap-3 text-sm text-[#8A8A9A] dark:text-[#5A5A68]">
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
             <Spinner />
             <span>Searching codebase...</span>
           </div>
@@ -156,7 +156,7 @@ const MessageBubble = ({ message, isStreamingCurrent, fileIndex, onFileClick }: 
                     );
                   }
                   if (part.type === "bold") {
-                    return <strong key={`${message.id}-${paragraphIndex}-${index}`} className="font-semibold text-[#0F0F12] dark:text-[#F2F2F4]">{part.content}</strong>;
+                    return <strong key={`${message.id}-${paragraphIndex}-${index}`} className="font-semibold text-foreground">{part.content}</strong>;
                   }
                   return <span key={`${message.id}-${paragraphIndex}-${index}`}>{part.content}</span>;
                 })}
@@ -198,7 +198,7 @@ const ChatComposer = ({ repoId, asking, onAsk, onCancel }: ChatComposerProps): J
   };
 
   return (
-    <div className="theme-aware flex-shrink-0 bg-[#F2EFE8] dark:bg-[#0A0A0F] border-t border-black/[0.06] dark:border-white/[0.06]">
+    <div className="theme-aware flex-shrink-0 bg-background border-t border-border">
       <form onSubmit={handleAsk} className="flex items-end gap-0">
         <Input
           multiline
@@ -220,7 +220,7 @@ const ChatComposer = ({ repoId, asking, onAsk, onCancel }: ChatComposerProps): J
           <Button
             variant="secondary"
             onClick={onCancel}
-            className="w-14 h-full min-h-[52px] rounded-none border-y-0 border-r-0 border-l border-black/[0.08] dark:border-white/[0.08] text-red-500 hover:text-red-600 active:scale-[0.95]"
+            className="w-14 h-full min-h-[52px] rounded-none border-y-0 border-r-0 border-l border-border text-red-500 hover:text-red-600 active:scale-[0.95]"
             title="Cancel processing"
           >
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
@@ -231,7 +231,7 @@ const ChatComposer = ({ repoId, asking, onAsk, onCancel }: ChatComposerProps): J
           <Button
             type="submit"
             disabled={!repoId || !question.trim()}
-            className="w-14 h-full min-h-[52px] rounded-none border-y-0 border-r-0 border-l border-black/[0.08] dark:border-white/[0.08] font-bold"
+            className="w-14 h-full min-h-[52px] rounded-none border-y-0 border-r-0 border-l border-border font-bold"
           >
             -&gt;
           </Button>
@@ -363,9 +363,9 @@ const ChatPanel = (): JSX.Element => {
   };
 
   return (
-    <div className="theme-aware flex flex-col h-full bg-[#ECEAE2] dark:bg-[#111118] border-x border-black/[0.08] dark:border-white/[0.06]">
-      <div className="theme-aware flex items-center justify-between h-10 px-5 bg-[#F2EFE8] dark:bg-[#0A0A0F] border-b border-black/[0.06] dark:border-white/[0.06] flex-shrink-0">
-        <span className="eyebrow text-[#8A8A9A] dark:text-[#5A5A68]">CHAT</span>
+    <div className="theme-aware flex flex-col h-full bg-card border-x border-black/[0.08] dark:border-white/[0.06]">
+      <div className="theme-aware flex items-center justify-between h-10 px-5 bg-background border-b border-border flex-shrink-0">
+        <span className="eyebrow text-muted-foreground">CHAT</span>
         {status === "waiting" && <Badge variant="muted">WAITING FOR REPO</Badge>}
         {status === "ready" && <Badge variant="success">READY</Badge>}
         {status === "streaming" && (
@@ -379,12 +379,12 @@ const ChatPanel = (): JSX.Element => {
       <div ref={messageListRef} className="flex-1 overflow-y-auto px-5 py-5 space-y-7">
         {chatMessages.length === 0 ? (
           <div className="h-full flex flex-col justify-center">
-            <p className="eyebrow text-[#8A8A9A] dark:text-[#5A5A68] mb-3">ASK THE CODEBASE</p>
-            <h2 className="text-xl font-semibold text-[#0F0F12] dark:text-[#F2F2F4] mb-2 transition-colors duration-200 ease-out">What do you want to understand?</h2>
-            <p className="text-sm text-[#4A4A58] dark:text-[#9B9BA8] leading-relaxed max-w-[240px] mb-8 transition-colors duration-200 ease-out">
+            <p className="eyebrow text-muted-foreground mb-3">ASK THE CODEBASE</p>
+            <h2 className="text-xl font-semibold text-foreground mb-2 transition-colors duration-200 ease-out">What do you want to understand?</h2>
+            <p className="text-sm text-muted-foreground leading-relaxed max-w-[240px] mb-8 transition-colors duration-200 ease-out">
               Questions are answered from retrieved code chunks. Files mentioned will pulse on the graph.
             </p>
-            <List className="border border-black/[0.08] dark:border-white/[0.08] rounded-xl overflow-hidden">
+            <List className="border border-border rounded-xl overflow-hidden">
               {SUGGESTIONS.map((suggestion: string) => (
                 <ListItem
                   key={suggestion}
@@ -392,9 +392,9 @@ const ChatPanel = (): JSX.Element => {
                   interactive
                   className="group disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  <span className="text-sm text-[#4A4A58] dark:text-[#9B9BA8] group-hover:text-[#0F0F12] dark:group-hover:text-[#F2F2F4] transition-colors duration-200 ease-out text-left">{suggestion}</span>
+                  <span className="text-sm text-muted-foreground group-hover:text-[#0F0F12] dark:group-hover:text-[#F2F2F4] transition-colors duration-200 ease-out text-left">{suggestion}</span>
                   <span className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                    <kbd className="text-[10px] mono-data text-[#8A8A9A] dark:text-[#5A5A68] px-1.5 py-0.5 rounded bg-[#DEDAD0] dark:bg-[#1F1F28] border border-black/[0.08] dark:border-white/[0.08]">Enter</kbd>
+                    <kbd className="text-[10px] mono-data text-muted-foreground px-1.5 py-0.5 rounded bg-muted border border-border">Enter</kbd>
                   </span>
                 </ListItem>
               ))}

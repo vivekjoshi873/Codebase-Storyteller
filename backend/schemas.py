@@ -18,6 +18,7 @@ class RepoStatusResponse(BaseModel):
     status: str
     graph: dict
     error: str | None = None
+    progress: str | None = None
 
 
 class QueryRequest(BaseModel):

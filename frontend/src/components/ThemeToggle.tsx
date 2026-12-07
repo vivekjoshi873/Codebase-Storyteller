@@ -62,11 +62,11 @@ const ThemeToggle = ({ className = "" }: ThemeToggleProps): JSX.Element => {
         onClick={handleToggle}
         aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
         aria-pressed={!isDark}
-        className="relative flex items-center gap-1.5 px-3 py-1.5 rounded-full border select-none overflow-hidden bg-[#E5E2D8] dark:bg-[#18181F] border-black/[0.08] dark:border-white/[0.08] text-[#4A4A58] dark:text-[#9B9BA8] hover:border-black/[0.14] dark:hover:border-white/[0.14] hover:text-[#0F0F12] dark:hover:text-[#F2F2F4] focus-visible:ring-2 focus-visible:ring-indigo focus-visible:ring-offset-2 focus-visible:ring-offset-[#F2EFE8] dark:focus-visible:ring-offset-[#0A0A0F] transition-colors duration-180 ease-out"
+        className="relative flex items-center gap-1.5 overflow-hidden rounded-full border border-border bg-muted px-3 py-1.5 text-muted-foreground transition-colors duration-180 ease-out select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary"
       >
         <span
           className={`relative z-10 w-3.5 h-3.5 flex items-center justify-center transition-all duration-180 ease-out ${
-            isDark ? "text-accent opacity-100" : "text-[#8A8A9A] opacity-45"
+            isDark ? "text-primary opacity-100" : "text-muted-foreground opacity-45"
           }`}
         >
           <MoonIcon className="w-3.5 h-3.5" />
@@ -76,15 +76,15 @@ const ThemeToggle = ({ className = "" }: ThemeToggleProps): JSX.Element => {
         <span
           className={`absolute z-0 w-5 h-5 rounded-full border transition-[left] duration-[180ms] ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
             isDark
-              ? "left-1.5 bg-[#18181F] border-white/[0.14]"
-              : "left-7 bg-[#F8F6F1] border-black/[0.14]"
+              ? "left-1.5 border-border bg-background"
+              : "left-7 border-border bg-background"
           }`}
           style={{ top: "50%", transform: "translateY(-50%)" }}
         />
 
         <span
           className={`relative z-10 w-3.5 h-3.5 flex items-center justify-center transition-all duration-180 ease-out ${
-            !isDark ? "text-accent opacity-100" : "text-[#8A8A9A] opacity-45"
+            !isDark ? "text-primary opacity-100" : "text-muted-foreground opacity-45"
           }`}
         >
           <SunIcon className="w-3.5 h-3.5" />

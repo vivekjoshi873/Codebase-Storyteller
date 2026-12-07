@@ -11,6 +11,11 @@ export default defineConfig({
     },
   },
   server: {
+    watch: {
+      // Docker on Windows does not emit native file events into the container.
+      usePolling: true,
+      interval: 300,
+    },
     proxy: {
       "/api": {
         target:

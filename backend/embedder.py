@@ -5,7 +5,7 @@ from sentence_transformers import SentenceTransformer
 
 logger = logging.getLogger(__name__)
 
-EMBED_BATCH_SIZE = 64
+EMBED_BATCH_SIZE = int(os.getenv("EMBED_BATCH_SIZE", "96"))
 
 
 class Embedder:

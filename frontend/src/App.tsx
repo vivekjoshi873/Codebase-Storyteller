@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent, type JSX } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type JSX } from "react";
 import GraphPanel from "./components/GraphPanel";
 import ChatPanel from "./components/ChatPanel";
 import MonacoPanel from "./components/MonacoPanel";
@@ -6,9 +6,8 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { useStore } from "./store";
 import type { AppView, GraphData, IngestResponse, StatusResponse } from "@/types";
 import { Button } from "./components/ui/Button";
-import { Input } from "./components/ui/Input";
-import { Card } from "./components/ui/Card";
 import { Badge } from "./components/ui/Badge";
+import LandingPage from "./components/LandingPage";
 
 const POLL_INTERVAL_MS = 2000;
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -16,20 +15,15 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 const STEPS: Array<{ icon: string; label: string; time: string }> = [
   { icon: ">", label: "Cloning repository", time: "0.0s" },
   { icon: ">", label: "Building import graph", time: "1.2s" },
-  { icon: ">", label: "Embedding chunks", time: "3.1s" },
-  { icon: ">", label: "Storing vectors", time: "8.4s" },
+  { icon: ">", label: "Opening workspace", time: "3.1s" },
+  { icon: ">", label: "Indexing chat in background", time: "8.4s" },
 ];
 
 const EXAMPLES: string[] = ["pallets/click", "tiangolo/fastapi", "pydantic/pydantic", "encode/httpx"];
 
-const primaryText = "text-[#0F0F12] dark:text-[#F2F2F4]";
-const secondaryText = "text-[#4A4A58] dark:text-[#9B9BA8]";
-const mutedText = "text-[#8A8A9A] dark:text-[#5A5A68]";
-const disabledText = "text-[#C0C0CC] dark:text-[#36363F]";
-const border = "border-black/[0.08] dark:border-white/[0.08]";
-const borderStrong = "border-black/[0.14] dark:border-white/[0.14]";
-const raised = "bg-[#E5E2D8] dark:bg-[#18181F]";
-const primaryButton = "bg-[#0F0F12] dark:bg-[#F2F2F4] text-[#F8F6F1] dark:text-[#0A0A0F]";
+const secondaryText = "text-muted-foreground";
+const border = "border-border";
+const primaryButton = "bg-foreground text-background";
 
 const parseRepoName = (value: string): string => {
   try {
@@ -39,33 +33,6 @@ const parseRepoName = (value: string): string => {
   }
 };
 
-const Spinner = ({ tone = "light" }: { tone?: "light" | "dark" }): JSX.Element => {
-  const className = tone === "dark"
-    ? "w-3.5 h-3.5 border border-[#F8F6F1]/30 dark:border-[#0A0A0F]/30 border-t-[#F8F6F1] dark:border-t-[#0A0A0F] rounded-full animate-spin-fast"
-    : "w-3.5 h-3.5 border border-[#8A8A9A] dark:border-[#5A5A68] border-t-accent rounded-full animate-spin-fast";
-  return <span className={className} aria-hidden="true" />;
-};
-
-const ProductPreview = (): JSX.Element => (
-  <div className="animate-fade-up lg:animate-slide-right relative w-full max-w-[760px] lg:ml-0" style={{ animationDelay: "0.2s" }}>
-    <div className="theme-aware rounded-2xl border border-black/[0.10] dark:border-white/[0.08] bg-[#ECEAE2] dark:bg-[#111118] overflow-hidden shadow-command">
-      <div className="theme-aware flex items-center justify-between px-4 h-9 border-b border-black/[0.08] dark:border-white/[0.08] bg-[#E5E2D8] dark:bg-[#18181F]">
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-green" />
-          <span className={`mono-data ${secondaryText}`}>product-preview</span>
-        </div>
-        <span className={`eyebrow ${disabledText}`}>CODEBASE STORYTELLER</span>
-      </div>
-      <img
-        src="/bg.png"
-        alt="Codebase Storyteller dependency graph, AI chat, and code viewer preview"
-        className="theme-aware block w-full h-[440px] md:h-[540px] object-cover bg-[#F2EFE8] dark:bg-[#0A0A0F]"
-        loading="eager"
-      />
-    </div>
-  </div>
-);
-
 const App = (): JSX.Element => {
   const [view, setView] = useState<AppView>("landing");
   const [url, setUrl] = useState<string>("");
@@ -74,6 +41,7 @@ const App = (): JSX.Element => {
   const [error, setError] = useState<string>("");
   const [status, setStatus] = useState<string>("");
   const [currentStep, setCurrentStep] = useState<number>(0);
+  const [indexProgress, setIndexProgress] = useState<string | null>(null);
 
   const storedRepoName = useStore((s) => s.repoName);
   const graphData = useStore((s) => s.graphData);
@@ -98,6 +66,29 @@ const App = (): JSX.Element => {
     return (): void => window.clearInterval(interval);
   }, [loading]);
 
+  const watchIndexing = (id: string): void => {
+    const tick = async (): Promise<void> => {
+      try {
+        const response = await fetch(`/api/repo/${id}`);
+        if (!response.ok) return;
+        const data = (await response.json()) as StatusResponse;
+        if (data.status === "done") {
+          setIndexProgress(null);
+          return;
+        }
+        if (data.status === "ready") {
+          setIndexProgress(data.progress || "Indexing chat in background…");
+          window.setTimeout(() => {
+            void tick();
+          }, POLL_INTERVAL_MS);
+        }
+      } catch {
+        // Keep the workspace usable even if progress polling fails.
+      }
+    };
+    void tick();
+  };
+
   const pollRepoStatus = async (id: string): Promise<GraphData> => {
     while (true) {
       const response = await fetch(`/api/repo/${id}`);
@@ -109,10 +100,19 @@ const App = (): JSX.Element => {
 
       const data = (await response.json()) as StatusResponse;
 
-      if (data.status === "done") {
+      if (data.status === "ready" || data.status === "done") {
         const graph = data.graph ?? { nodes: [], edges: [] };
         setGraphData(graph);
-        setStatus(`Done - ${graph.nodes.length} files, ${graph.edges.length} imports.`);
+        if (data.status === "ready") {
+          setIndexProgress(data.progress || "Indexing chat in background…");
+          setStatus(
+            `Graph ready - ${graph.nodes.length} files, ${graph.edges.length} imports. Chat indexing continues in the background.`,
+          );
+          watchIndexing(id);
+        } else {
+          setIndexProgress(null);
+          setStatus(`Done - ${graph.nodes.length} files, ${graph.edges.length} imports.`);
+        }
         return graph;
       }
 
@@ -120,7 +120,7 @@ const App = (): JSX.Element => {
         throw new Error(data.error || "Ingest failed");
       }
 
-      setStatus("Analysing in background... cloning, parsing, embedding, and storing chunks.");
+      setStatus(data.progress || "Cloning and building the import graph…");
       await sleep(POLL_INTERVAL_MS);
     }
   };
@@ -132,6 +132,7 @@ const App = (): JSX.Element => {
     const nextRepoName = parseRepoName(cleanUrl);
     setLoading(true);
     setError("");
+    setIndexProgress(null);
     setGraphData({ nodes: [], edges: [] });
     setStatus("Starting analysis...");
 
@@ -158,14 +159,23 @@ const App = (): JSX.Element => {
       setRepoId(data.repo_id);
       setRepoName(nextRepoName);
 
-      if (data.status === "done") {
+      if (data.status === "ready" || data.status === "done") {
         setGraphData(data.graph);
-        setStatus(`Done - ${data.graph.nodes.length} files, ${data.graph.edges.length} imports.`);
+        if (data.status === "ready") {
+          setIndexProgress("Indexing chat in background…");
+          watchIndexing(data.repo_id);
+          setStatus(
+            `Graph ready - ${data.graph.nodes.length} files, ${data.graph.edges.length} imports.`,
+          );
+        } else {
+          setIndexProgress(null);
+          setStatus(`Done - ${data.graph.nodes.length} files, ${data.graph.edges.length} imports.`);
+        }
         setView("workspace");
         return;
       }
 
-      setStatus("Analysis started. Waiting for the backend to finish...");
+      setStatus("Analysis started. Building the graph first…");
       await pollRepoStatus(data.repo_id);
       setView("workspace");
     } catch (err: unknown) {
@@ -188,11 +198,6 @@ const App = (): JSX.Element => {
     await runAnalyse(fullUrl);
   };
 
-  const fillWithExample = (): void => {
-    setShowInput(true);
-    setUrl("https://github.com/pallets/click");
-  };
-
   const handleNewRepo = (): void => {
     reset();
     setView("landing");
@@ -202,12 +207,13 @@ const App = (): JSX.Element => {
     setStatus("");
     setLoading(false);
     setCurrentStep(0);
+    setIndexProgress(null);
   };
 
   if (view === "workspace") {
     return (
-      <div className="theme-aware flex flex-col h-screen bg-[#F8F6F1] dark:bg-[#0A0A0F] overflow-hidden">
-        <div className="theme-aware flex items-center justify-between px-5 h-11 border-b border-black/[0.06] dark:border-white/[0.06] bg-[#F2EFE8] dark:bg-[#0A0A0F] flex-shrink-0 z-20">
+      <div className="theme-aware flex h-screen flex-col overflow-hidden bg-background">
+        <div className="theme-aware z-20 flex h-11 flex-shrink-0 items-center justify-between border-b border-border bg-card px-5">
           <div className="flex items-center gap-3">
             <div className={`theme-aware w-6 h-6 rounded-md ${primaryButton} flex items-center justify-center`}>
               <span className="font-mono text-[9px] font-bold tracking-[-0.05em]">CS</span>
@@ -224,6 +230,11 @@ const App = (): JSX.Element => {
             <Badge variant="muted">
               {nodeCount} files - {edgeCount} imports
             </Badge>
+            {indexProgress && (
+              <Badge variant="muted" className="max-w-[280px] truncate" title={indexProgress}>
+                {indexProgress}
+              </Badge>
+            )}
           </div>
 
           <div className="flex items-center gap-1">
@@ -255,139 +266,24 @@ const App = (): JSX.Element => {
   }
 
   return (
-    <div className="theme-aware min-h-screen bg-[#F8F6F1] dark:bg-[#0A0A0F] flex flex-col">
-      <div className={`theme-aware flex items-center justify-between px-8 h-14 border-b ${border} bg-[#F8F6F1] dark:bg-[#0A0A0F] relative z-20`}>
-        <div className="flex items-center gap-3">
-          <div className={`theme-aware w-8 h-8 rounded-lg ${primaryButton} flex items-center justify-center flex-shrink-0`}>
-            <span className="font-mono text-[11px] font-bold tracking-[-0.05em]">CS</span>
-          </div>
-          <span className="theme-aware w-px h-4 bg-black/[0.14] dark:bg-white/[0.14] mx-1" />
-          <span className={`text-md font-medium ${primaryText}`}>Codebase Storyteller</span>
-        </div>
-        <ThemeToggle />
-      </div>
-
-      <main className="flex-1 flex items-center justify-center px-8 pb-16 pt-8">
-        <div className="w-full max-w-[1380px] mx-auto grid grid-cols-1 lg:grid-cols-[minmax(400px,500px)_minmax(700px,760px)] gap-10 lg:gap-4 xl:gap-6 items-center justify-center">
-          <section>
-            <h1 className={`text-display font-semibold ${primaryText} mb-6 animate-fade-up`} style={{ animationDelay: "0.06s" }}>
-              Understand <span className="hero-italic">any</span> codebase.
-              <br />
-              <span className="text-gradient">In minutes.</span>
-            </h1>
-
-            <p className={`text-lg ${secondaryText} font-light leading-7 mb-10 max-w-[440px] animate-fade-up`} style={{ animationDelay: "0.12s" }}>
-              Paste a GitHub URL. Watch the dependency graph render. Ask the AI anything about the codebase - answers come from your actual code, not hallucination.
-            </p>
-
-            <div className="animate-fade-up max-w-[520px]" style={{ animationDelay: "0.18s" }}>
-              {!showInput ? (
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button
-                    variant="primary"
-                    onClick={(): void => setShowInput(true)}
-                    className="shadow-float-sm"
-                  >
-                    Analyse a repo
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    onClick={fillWithExample}
-                  >
-                    Try an example
-                  </Button>
-                </div>
-              ) : (
-                <form onSubmit={handleAnalyse} className={`theme-aware flex items-center rounded-xl border ${border} ${raised} overflow-hidden focus-within:border-black/[0.35] dark:focus-within:border-white/[0.30] focus-within:shadow-focus transition-all duration-200 ease-out`}>
-                  <Input
-                    type="url"
-                    placeholder="https://github.com/owner/repo"
-                    value={url}
-                    onChange={(event: ChangeEvent<HTMLInputElement>): void => setUrl(event.target.value)}
-                    required
-                    autoFocus
-                    className="flex-1 bg-transparent border-0 px-4 py-3.5 outline-none placeholder:text-[#8A8A9A] dark:placeholder:text-[#5A5A68] placeholder:font-sans focus:ring-0"
-                  />
-                  <Button
-                    type="submit"
-                    disabled={loading}
-                    className="rounded-none border-y-0 border-r-0 border-l border-black/[0.08] dark:border-white/[0.08] h-[46px] px-6 whitespace-nowrap"
-                  >
-                    {loading ? (
-                      <span className="flex items-center gap-2">
-                        <Spinner tone="dark" />
-                        <span>Analysing</span>
-                      </span>
-                    ) : (
-                      "Analyse ->"
-                    )}
-                  </Button>
-                </form>
-              )}
-
-              {error && <p className="mt-4 mono-data text-red">{error}</p>}
-              {status && !loading && <p className={`mt-3 mono-data ${mutedText}`}>{status}</p>}
-
-              {loading && (
-                <Card
-                  title="ingestion.log"
-                  className="mt-6 animate-fade-in text-xs font-mono"
-                >
-                  <div className="space-y-1.5 font-mono text-xs">
-                    {STEPS.map((step, index) => {
-                      const state = index < currentStep ? "done" : index === currentStep ? "active" : "pending";
-                      if (state === "done") {
-                        return (
-                          <div key={step.label} className={`flex items-center gap-3 ${mutedText} log-line`} style={{ animationDelay: `${index * 0.08}s` }}>
-                            <span className="text-green">done</span>
-                            <span className={secondaryText}>{step.label}</span>
-                            <span className={`ml-auto ${disabledText} mono-data`}>{step.time}</span>
-                          </div>
-                        );
-                      }
-                      if (state === "active") {
-                        return (
-                          <div key={step.label} className={`flex items-center gap-3 ${primaryText} log-line animate-step-activate`} style={{ animationDelay: `${index * 0.08}s` }}>
-                            <span className="w-2.5 h-2.5 border border-[#8A8A9A] dark:border-[#5A5A68] border-t-accent rounded-full animate-spin-fast" />
-                            <span className={`${primaryText} font-medium`}>{step.label}</span>
-                            <span className="ml-auto text-accent mono-data animate-cursor-blink">...</span>
-                          </div>
-                        );
-                      }
-                      return (
-                        <div key={step.label} className={`flex items-center gap-3 ${disabledText}`}>
-                          <span className="opacity-30">{step.icon}</span>
-                          <span>{step.label}</span>
-                          <span className="ml-auto">-</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </Card>
-              )}
-            </div>
-
-            <div className="mt-5 flex items-center gap-1.5 flex-wrap animate-fade-up" style={{ animationDelay: "0.24s" }}>
-              <span className="eyebrow mr-2">TRY</span>
-              {EXAMPLES.map((example) => (
-                <button
-                  type="button"
-                  key={example}
-                  onClick={(): void => {
-                    void handleExampleClick(example);
-                  }}
-                  className={`mono-data ${mutedText} hover:text-accent dark:hover:text-accent cursor-pointer transition-colors duration-200 ease-out underline underline-offset-2 decoration-black/[0.08] dark:decoration-white/[0.08]`}
-                >
-                  {example}
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <ProductPreview />
-        </div>
-      </main>
-    </div>
+    <LandingPage
+      url={url}
+      showInput={showInput}
+      loading={loading}
+      error={error}
+      status={status}
+      currentStep={currentStep}
+      steps={STEPS}
+      examples={EXAMPLES}
+      onOpenInput={(): void => setShowInput(true)}
+      onUrlChange={setUrl}
+      onAnalyse={(event): void => {
+        void handleAnalyse(event);
+      }}
+      onExample={(example): void => {
+        void handleExampleClick(example);
+      }}
+    />
   );
 };
 
