@@ -27,17 +27,17 @@ CHROMA_PERSIST_DIR=/data/chroma
 HF_HOME=/data/hf
 PRELOAD_AI_MODELS=true
 ENV=production
+CORS_ORIGINS=*
 ```
 
 Optional:
 
 ```text
-CORS_ORIGINS=https://your-custom-domain.com
 MAX_GRAPH_FILES=2000
 MAX_EMBED_CHUNKS=2500
 ```
 
-`https://*.vercel.app` is allowed automatically. After deploy, open:
+`CORS_ORIGINS=*` lets the Vercel frontend call the API (required — browsers block cross-origin without it). After deploy, open:
 
 `https://YOUR-RAILWAY-APP.up.railway.app/docs`
 

@@ -30,8 +30,14 @@ def is_production() -> bool:
 
 
 def cors_origins() -> list[str]:
-    """Comma-separated CORS_ORIGINS, plus safe local defaults."""
-    configured = (os.getenv("CORS_ORIGINS") or "").strip()
+    """Comma-separated CORS_ORIGINS.
+
+    Use CORS_ORIGINS=* (recommended for this public API) to allow any browser
+    origin. The frontend does not send cookies, so credentials are off.
+    """
+    configured = (os.getenv("CORS_ORIGINS") or "*").strip()
+    if configured == "*":
+        return ["*"]
     origins = [item.strip().rstrip("/") for item in configured.split(",") if item.strip()]
     defaults = [
         "http://localhost:5173",

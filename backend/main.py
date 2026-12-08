@@ -28,14 +28,17 @@ logger = logging.getLogger(__name__)
 app = FastAPI(title="Codebase Storyteller", docs_url="/docs", redoc_url=None)
 
 _cors_origins = env_config.cors_origins()
-logger.info("CORS origins: %s", _cors_origins)
+_allow_credentials = "*" not in _cors_origins
+logger.info("CORS origins: %s (credentials=%s)", _cors_origins, _allow_credentials)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_cors_origins,
-    allow_origin_regex=r"https://.*\.vercel\.app",
-    allow_credentials=True,
+    # Always accept Vercel preview + production URLs even if CORS_ORIGINS is narrow.
+    allow_origin_regex=None if "*" in _cors_origins else r"https://.*\.vercel\.app",
+    allow_credentials=_allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["*"],
 )
 
 
