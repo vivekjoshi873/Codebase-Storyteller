@@ -1,7 +1,6 @@
 import {
   type InputHTMLAttributes,
   type TextareaHTMLAttributes,
-  type JSX,
   forwardRef,
   useId,
 } from "react";

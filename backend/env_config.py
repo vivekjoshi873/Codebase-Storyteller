@@ -5,15 +5,53 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-ENV_FILE = PROJECT_ROOT / ".env"
+BACKEND_ROOT = Path(__file__).resolve().parent
+PROJECT_ROOT = BACKEND_ROOT.parent
+ENV_CANDIDATES = (
+    PROJECT_ROOT / ".env",
+    BACKEND_ROOT / ".env",
+)
 
-# override=True ensures .env wins over stale Windows/user env vars.
-load_dotenv(ENV_FILE, override=True)
+ENV_FILE = next((path for path in ENV_CANDIDATES if path.is_file()), ENV_CANDIDATES[0])
+
+# Local .env wins over stale shell vars. On Railway/Fly, platform env is used
+# when no .env file is present in the image.
+if ENV_FILE.is_file():
+    load_dotenv(ENV_FILE, override=True)
 
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 DEFAULT_LLM_MODEL = "openai/gpt-oss-20b"
+
+
+def is_production() -> bool:
+    flag = (os.getenv("ENV") or os.getenv("APP_ENV") or os.getenv("RAILWAY_ENVIRONMENT") or "").strip().lower()
+    return flag in {"prod", "production", "prd"} or bool(os.getenv("RAILWAY_ENVIRONMENT"))
+
+
+def cors_origins() -> list[str]:
+    """Comma-separated CORS_ORIGINS, plus safe local defaults."""
+    configured = (os.getenv("CORS_ORIGINS") or "").strip()
+    origins = [item.strip().rstrip("/") for item in configured.split(",") if item.strip()]
+    defaults = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
+    merged: list[str] = []
+    for origin in origins + defaults:
+        if origin and origin not in merged:
+            merged.append(origin)
+    return merged
+
+
+def normalize_database_url(url: str) -> str:
+    """Railway/Fly often provide postgres:// — SQLAlchemy async needs asyncpg."""
+    value = url.strip()
+    if value.startswith("postgres://"):
+        return "postgresql+asyncpg://" + value[len("postgres://") :]
+    if value.startswith("postgresql://") and "+asyncpg" not in value:
+        return "postgresql+asyncpg://" + value[len("postgresql://") :]
+    return value
 
 
 def llm_api_key() -> str:

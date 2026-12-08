@@ -25,11 +25,14 @@ from schemas import IngestRequest, IngestResponse, RepoStatusResponse
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Codebase Storyteller")
+app = FastAPI(title="Codebase Storyteller", docs_url="/docs", redoc_url=None)
 
+_cors_origins = env_config.cors_origins()
+logger.info("CORS origins: %s", _cors_origins)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=_cors_origins,
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -41,13 +44,11 @@ async def debug_exception_handler(request: Request, exc: Exception):
     if isinstance(exc, HTTPException):
         raise exc
     logger.exception("Unhandled error on %s", request.url.path)
-    return JSONResponse(
-        status_code=500,
-        content={
-            "error": str(exc),
-            "detail": traceback.format_exc(),
-        },
-    )
+    payload: dict[str, str] = {"error": "Internal server error"}
+    if not env_config.is_production():
+        payload["error"] = str(exc)
+        payload["detail"] = traceback.format_exc()
+    return JSONResponse(status_code=500, content=payload)
 
 
 def _repo_name_from_url(url: str) -> str:
@@ -153,6 +154,16 @@ async def _run_ingest_job(repo_id: UUID, repo_url: str) -> None:
             repo.status = "ready"
             repo.progress = f"Graph ready. Chat indexing failed: {exc}"
             await db.commit()
+
+
+@app.get("/health")
+async def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/api/health")
+async def api_health() -> dict[str, str]:
+    return {"status": "ok"}
 
 
 @app.on_event("startup")

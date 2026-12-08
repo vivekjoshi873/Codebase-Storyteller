@@ -6,6 +6,7 @@ import { Input } from "./ui/Input";
 import { Badge } from "./ui/Badge";
 import { List, ListItem } from "./ui/List";
 import { NarrativeMarker } from "./ui/NarrativeMarker";
+import { apiUrl } from "../api";
 
 const SUGGESTIONS: string[] = [
   "How is this codebase structured?",
@@ -314,7 +315,7 @@ const ChatPanel = (): JSX.Element => {
     appendMessage({ role: "assistant", text: "", streaming: true });
 
     const params = new URLSearchParams({ q, repo_id: repoId });
-    const source = new EventSource(`/api/query?${params.toString()}`);
+    const source = new EventSource(apiUrl(`/api/query?${params.toString()}`));
     eventSourceRef.current = source;
 
     source.addEventListener("message", (event: MessageEvent<string>): void => {

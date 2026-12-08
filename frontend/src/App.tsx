@@ -8,6 +8,7 @@ import type { AppView, GraphData, IngestResponse, StatusResponse } from "@/types
 import { Button } from "./components/ui/Button";
 import { Badge } from "./components/ui/Badge";
 import LandingPage from "./components/LandingPage";
+import { apiUrl } from "./api";
 
 const POLL_INTERVAL_MS = 2000;
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -69,7 +70,7 @@ const App = (): JSX.Element => {
   const watchIndexing = (id: string): void => {
     const tick = async (): Promise<void> => {
       try {
-        const response = await fetch(`/api/repo/${id}`);
+        const response = await fetch(apiUrl(`/api/repo/${id}`));
         if (!response.ok) return;
         const data = (await response.json()) as StatusResponse;
         if (data.status === "done") {
@@ -91,7 +92,7 @@ const App = (): JSX.Element => {
 
   const pollRepoStatus = async (id: string): Promise<GraphData> => {
     while (true) {
-      const response = await fetch(`/api/repo/${id}`);
+      const response = await fetch(apiUrl(`/api/repo/${id}`));
 
       if (!response.ok) {
         const payload = (await response.json()) as { detail?: string; error?: string };
@@ -137,7 +138,7 @@ const App = (): JSX.Element => {
     setStatus("Starting analysis...");
 
     try {
-      const response = await fetch("/api/ingest", {
+      const response = await fetch(apiUrl("/api/ingest"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: cleanUrl }),

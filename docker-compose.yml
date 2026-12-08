@@ -14,11 +14,13 @@ services:
   backend:
     build: ./backend
     env_file: .env
+    # Local override: hot reload. Railway uses the Dockerfile CMD (no --reload).
     command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app
     environment:
       CHROMA_PERSIST_DIR: /data/chroma
       HF_HOME: /data/hf
       PRELOAD_AI_MODELS: "true"
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
     ports:
       - "8000:8000"
     depends_on:

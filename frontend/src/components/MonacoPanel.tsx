@@ -4,6 +4,7 @@ import type { BeforeMount, OnMount } from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
 import { useStore } from "../store";
 import { useTheme } from "@/hooks/useTheme";
+import { apiUrl } from "../api";
 
 const FILE_TRANSITION_MS = 120;
 
@@ -152,7 +153,7 @@ const MonacoPanel = (): JSX.Element => {
       const params = new URLSearchParams({ repo_id: repoId, filepath: selectedFile });
 
       setLoading(true);
-      fetch(`/api/file?${params.toString()}`)
+      fetch(apiUrl(`/api/file?${params.toString()}`))
         .then((response: Response) => {
           if (!response.ok) throw new Error("Failed to load file");
           return response.text();
