@@ -257,12 +257,13 @@ const LandingPage = ({
                   onChange={(event: ChangeEvent<HTMLInputElement>): void => onUrlChange(event.target.value)}
                   required
                   autoFocus
-                  className="flex-1 border-0 bg-transparent px-4 py-3.5 text-[#1a1a18] outline-none placeholder:text-[#9a978f] focus:ring-0"
+                  readOnly={loading}
+                  className="flex-1 border-0 bg-transparent px-4 py-3.5 !text-[#1a1a18] outline-none placeholder:!text-[#9a978f] focus:ring-0 dark:!text-[#1a1a18] dark:placeholder:!text-[#9a978f] read-only:!opacity-100"
                 />
                 <Button
                   type="submit"
                   disabled={loading}
-                  className="h-[48px] rounded-none border-y-0 border-r-0 border-l border-[#eceae3] px-5"
+                  className="h-[48px] rounded-none border-y-0 border-r-0 border-l border-[#eceae3] px-5 disabled:!bg-[#1a1a18] disabled:!text-[#f4f3ef] disabled:!opacity-100"
                 >
                   {loading ? "Reading…" : "Analyse"}
                 </Button>
