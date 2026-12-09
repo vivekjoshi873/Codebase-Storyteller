@@ -29,7 +29,7 @@ node_modules/
 frontend/dist/
 frontend/.vite/
 *.local
-
+*DEPLOY.md
 # ChromaDB and runtime data
 chroma_data/
 backend/chroma_data/
